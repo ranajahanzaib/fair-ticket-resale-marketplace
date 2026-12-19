@@ -1,64 +1,78 @@
-# Project Title
+# FaceValue
 
-[![GitHub license](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE) [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg)](./CONTRIBUTING.md)
+Tickets belong to fans. FaceValue is a Cloudflare-compatible ticket exchange sandbox with a London catalogue, face-value pricing, synthetic checkout, transfer workflows and FIFO offers.
 
-One-line description of what this project does and who it's for.
+## Local setup
 
-## Features
+Install Node.js 22 and pnpm. Run:
 
-- Feature one
-- Feature two
-- Feature three
-
-## Getting Started
-
-### Prerequisites
-
-List anything the user needs to have installed before they can use this project.
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/username/repo-name.git
-cd repo-name
-
-# Install dependencies
-# add your install command here
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-### Usage
+Open http://localhost:3000. The development launcher applies local D1 migrations, seeds synthetic data and starts the Worker on port 8787. Sign in using the buyer, seller or admin sandbox account. The seller dashboard includes verified synthetic inventory. No real money moves.
 
-```bash
-# Add your run command here
+## Preview
+
+![Desktop marketplace](docs/screenshots/desktop.png)
+
+[Tablet](docs/screenshots/tablet.png) · [Mobile](docs/screenshots/mobile.png)
+
+## Architecture
+
+```text
+React / Vite → Hono Worker → D1
+                   │
+              policy engine
+                   │
+             private R2 binding
 ```
 
-## Contributing
+The API is under `/api/v1`. The Worker validates session ownership and applies price limits using integer pence. D1 batches protect order creation and ledger updates. The unique order/listing relationship prevents duplicate purchases. Waitlist sequence numbers are monotonically increasing IDs. Offers expire after 15 minutes and are advanced on subsequent API requests. A declined offer is released to the next waiting entry.
 
-We'd love to accept your patches and contributions to this project. There are just a few guidelines you need to follow.
+## Workflows
 
-### [Code of Conduct](./CODE_OF_CONDUCT.md)
+Select an event to inspect original price and mandatory fees. Sign in as a buyer to purchase or join a sold-out waitlist. Sign in as the seller to publish a ticket from verified sandbox inventory and initiate transfers. Switch back to the buyer to confirm or dispute receipt. Admins can inspect the audit trail and resolve disputed transfers with a synthetic refund.
 
-This project follows the [Contributor Covenant](https://www.contributor-covenant.org/) as its Code of Conduct, and we expect all project participants to adhere to it. Kindly read the [full guide](./CODE_OF_CONDUCT.md) to understand what actions will not be tolerated.
+## Payments and policy
 
-### [Contributing Guide](./CONTRIBUTING.md)
+The sandbox records synthetic payment, payout and refund entries in an append-only ledger. It does not process cards or hold funds. The active UK-style sandbox policy caps resale at original price plus mandatory fees and charges no platform fee. This is a demonstration policy, with no claim of legislative status. Production policy approval requires legal review against authoritative sources and effective dates.
 
-Read our [contributing guide](./CONTRIBUTING.md) to learn about our development process, how to propose bug fixes and improvements, and how to build and test your changes to the project.
+## API
 
-### Issues
+- `GET /api/v1/events` supports q, category, venue, from, to, min, max, available and page.
+- `GET /api/v1/events/:id` returns event and available listings.
+- `POST /api/v1/auth/login` accepts an account name in sandbox mode.
+- `POST /api/v1/listings` accepts typeId, price in pence and verified reference.
+- `POST /api/v1/checkout` accepts listingId and a unique idempotency key.
+- `POST /api/v1/waitlists` accepts typeId.
+- `POST /api/v1/orders/:id/action` accepts transfer, confirm, dispute or resolve.
+- `GET /api/v1/dashboard`, `/admin` and `/transparency` expose role-scoped views.
 
-Feel free to submit issues and enhancement requests. Use the template provided when creating an issue to ensure your request is clear and actionable.
+## Checks
 
-See the open issues for a complete list of proposed features (and known issues).
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
 
-## License & Custom Work
+## Deployment
 
-[![Hire me](https://img.shields.io/badge/Open%20to%20work-work%40withrana.com-brightgreen)](mailto:work@withrana.com) [![LinkedIn](https://img.shields.io/badge/LinkedIn-workwithrana-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/workwithrana)
-[![Upwork](https://img.shields.io/badge/Upwork-Hire%20Me-14A800?style=flat&logo=upwork&logoColor=white)](https://www.upwork.com/freelancers/~01bbcf6edb91a8df5f)
-[![Contra](https://img.shields.io/badge/Contra-Hire%20Me-000000?style=flat)](https://contra.com/ranajahanzaib/)
+Create a D1 database and private R2 bucket, replace the placeholder database ID in wrangler.jsonc, apply remote migrations and build before deploying with Wrangler. Keep SANDBOX disabled in production. Configure actual authentication and payment integrations before accepting real traffic. Do not seed real customer environments with demo accounts.
 
-**License:** MIT, see [LICENSE](LICENSE). Free for personal, academic, and commercial use.
+## Security and operations
 
-**Author:** Rana Jahanzaib
+Sessions use random tokens in HttpOnly, SameSite cookies. Sandbox login is gated by an environment variable. Keep evidence private and restrict access to authorized parties. Back up D1 before migrations and test recovery in a separate database. Monitor Worker errors and audit activity. Retention and deletion policies must be defined before processing personal information.
 
-**Need this built for your stack?** Email me what you're working on: work@withrana.com
+## Artwork
+
+Event photography is sourced from Unsplash images. Events and venues are fictional and photographs do not depict advertised performances.
+
+## Limitations
+
+This implementation is a synthetic local sandbox. Production authentication, verified provider transfers, payment-provider settlement, webhook verification, private evidence uploads, scheduled expiration, queue processing and complete operational management require further implementation and review. Sandbox confirmation is insufficient evidence for a real payout.
