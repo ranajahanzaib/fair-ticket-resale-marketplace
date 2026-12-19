@@ -76,3 +76,23 @@ Event photography is sourced from Unsplash images. Events and venues are fiction
 ## Limitations
 
 This implementation is a synthetic local sandbox. Production authentication, verified provider transfers, payment-provider settlement, webhook verification, private evidence uploads, scheduled expiration, queue processing and complete operational management require further implementation and review. Sandbox confirmation is insufficient evidence for a real payout.
+
+## Stack and workspace
+
+The pnpm workspace contains the React/Vite web app and Hono Worker, with shared
+UI, domain, contracts, policy, payment, ticket-provider, waitlist, configuration
+and database packages. Tailwind powers the interface, with shadcn/ui
+components, TanStack Router and Query, React Hook Form, Zod, Lucide and Motion.
+
+Better Auth uses the Drizzle D1 adapter for sessions. R2 stores private
+evidence. Cloudflare Queues delivers offer notifications from a durable D1
+outbox, with a scheduled retry and expiration handler. FIFO allocation uses
+D1 atomic batches and unique indexes. A Durable Object is unnecessary for
+this single-database allocation path.
+
+Set `APP_ORIGIN` to the public application origin when deploying behind a
+proxy. Keep `SANDBOX` disabled and configure `AUTH_SECRET` as a Worker
+secret outside local development. Production authentication and payment
+flows remain launch prerequisites.
+
+Run `pnpm format` to format source files and `pnpm format:check` to check them.

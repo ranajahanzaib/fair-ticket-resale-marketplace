@@ -1,0 +1,7 @@
+{
+  "name": "@facevalue/payments",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {}
+}

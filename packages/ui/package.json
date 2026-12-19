@@ -1,0 +1,16 @@
+{
+  "name": "@facevalue/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./button": "./components/button.tsx",
+    "./dialog": "./components/dialog.tsx"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "cn": "^0.5.2",
+    "class-variance-authority": "^0.7.1",
+    "radix-ui": "^1.9.1",
+    "lucide-react": "^1.94.0"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@facevalue/api",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "hono": "^5.0.3",
+    "zod": "^4.6.7",
+    "better-auth": "^1.7.31",
+    "@better-auth/drizzle-adapter": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
+    "@facevalue/domain": "workspace:*",
+    "@facevalue/policy-engine": "workspace:*",
+    "@facevalue/payments": "workspace:*",
+    "@facevalue/database": "workspace:*",
+    "@facevalue/waitlist": "workspace:*",
+    "@facevalue/ticket-providers": "workspace:*",
+    "@facevalue/contracts": "workspace:*",
+    "@facevalue/config": "workspace:*"
+  }
+}
