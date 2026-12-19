@@ -1,3 +1,4 @@
+import { Operations } from "./operations";
 import {
   Dialog,
   DialogContent,
@@ -60,6 +61,14 @@ async function api(path: string, body?: unknown) {
   const j: any = await r.json();
   if (!r.ok) throw Error(j.error || "Request failed");
   return j;
+}
+function parsePence(value: string) {
+  if (!/^\d{1,9}(?:\.\d{0,2})?$/.test(value))
+    throw Error("Enter a valid amount");
+  const [whole, fraction = ""] = value.split(".");
+  const pence = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(pence)) throw Error("Amount too large");
+  return pence;
 }
 const money = (n: number) => "£" + (n / 100).toFixed(2);
 const date = (s: string) =>
@@ -248,15 +257,33 @@ function Home() {
     [page, setPage] = useState(1),
     [filters, setFilters] = useState(false),
     [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
+    [min, setMin] = useState(""),
+    [max, setMax] = useState(""),
     [venue, setVenue] = useState(""),
     [available, setAvailable] = useState(false);
   const navigate = useNavigate();
+  const { data: venues = [] } = useQuery<Row[]>({
+    queryKey: ["venues"],
+    queryFn: () => api("/venues"),
+  });
   const {
     data: events = [],
     isLoading,
     error,
   } = useQuery<Row[]>({
-    queryKey: ["events", category, search, page, from, venue, available],
+    queryKey: [
+      "events",
+      category,
+      search,
+      page,
+      from,
+      to,
+      min,
+      max,
+      venue,
+      available,
+    ],
     queryFn: () =>
       api(
         "/events?" +
@@ -265,6 +292,9 @@ function Home() {
             q: search,
             page: String(page),
             from,
+            to: to ? to + "T23:59:59.999Z" : "",
+            min: min ? String(parsePence(min)) : "",
+            max: max ? String(parsePence(max)) : "",
             venue,
             available: available ? "1" : "",
           }),
@@ -347,12 +377,57 @@ function Home() {
             />
           </label>
           <label>
-            Venue{" "}
+            To date{" "}
             <input
-              placeholder="Exact venue name"
+              type="date"
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <label>
+            Venue{" "}
+            <select
               value={venue}
               onChange={(e) => {
                 setVenue(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All venues</option>
+              {venues.map((v) => (
+                <option key={v.id} value={v.name}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Min price (£){" "}
+            <input
+              type="number"
+              min="0"
+              step=".01"
+              value={min}
+              onChange={(e) => {
+                if (/^(?:\d{1,9}(?:\.\d{0,2})?)?$/.test(e.target.value))
+                  setMin(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <label>
+            Max price (£){" "}
+            <input
+              type="number"
+              min="0"
+              step=".01"
+              value={max}
+              onChange={(e) => {
+                if (/^(?:\d{1,9}(?:\.\d{0,2})?)?$/.test(e.target.value))
+                  setMax(e.target.value);
                 setPage(1);
               }}
             />
@@ -440,7 +515,7 @@ function Home() {
                 <span className="cardBottom">
                   <span>
                     {e.available
-                      ? "From " + money(e.price + e.fees)
+                      ? "From " + money(e.resale ?? e.price + e.fees)
                       : "Sold out · Waitlist"}
                   </span>
                   <ArrowUpRight size={18} />
@@ -474,6 +549,51 @@ function Detail() {
     });
   const qc = useQueryClient(),
     [msg, setMsg] = useState("");
+  const [reservation, setReservation] = useState<{
+    id: string;
+    total: number;
+    listingId: string;
+    key: string;
+  } | null>(null);
+  async function reserve(listingId: string) {
+    try {
+      const r = await api("/reservations", { listingId });
+      setReservation({
+        id: r.id,
+        total: r.total,
+        listingId,
+        key: crypto.randomUUID(),
+      });
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }
+  async function cancel() {
+    if (reservation)
+      try {
+        await api("/reservations/" + reservation.id + "/cancel", {});
+      } catch (e) {
+        setMsg(String(e));
+      }
+    setReservation(null);
+  }
+  async function confirm() {
+    if (!reservation) return;
+    try {
+      await api("/checkout", {
+        listingId: reservation.listingId,
+        reservationId: reservation.id,
+        key: reservation.key,
+      });
+      setReservation(null);
+      setMsg(
+        "Synthetic purchase completed. View your dashboard for transfer status.",
+      );
+      await qc.invalidateQueries();
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }
   async function act(p: string, b: unknown) {
     try {
       await api(p, b);
@@ -508,12 +628,7 @@ function Detail() {
         data.listings.map((l: Row) => (
           <div className="line" key={l.id}>
             <span>Verified · {money(l.price)} total</span>
-            <button
-              className="primary"
-              onClick={() =>
-                act("/checkout", { listingId: l.id, key: crypto.randomUUID() })
-              }
-            >
+            <button className="primary" onClick={() => reserve(l.id)}>
               Purchase <ArrowRight size={16} />
             </button>
           </div>
@@ -526,6 +641,23 @@ function Detail() {
           Join FIFO waitlist
         </button>
       )}
+      <Dialog
+        open={!!reservation}
+        onOpenChange={(open) => {
+          if (!open) void cancel();
+        }}
+      >
+        <DialogContent className="fv-dialog">
+          <DialogTitle>Review sandbox purchase</DialogTitle>
+          <DialogDescription>{e.title} · One ticket</DialogDescription>
+          <p>Ticket {money(reservation?.total || 0)} · Platform fee £0.00</p>
+          <p>Total {money(reservation?.total || 0)} · No real payment</p>
+          <Button onClick={confirm}>Confirm purchase</Button>
+          <Button variant="outline" onClick={() => void cancel()}>
+            Cancel reservation
+          </Button>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
@@ -558,26 +690,85 @@ function Dashboard() {
             data.orders.map((o: Row) => (
               <div className="line" key={o.id}>
                 <span>
-                  {o.title} · {o.status.replaceAll("_", " ")} · {money(o.price)}
+                  {o.title} · {o.status.replaceAll("_", " ")} · {money(o.price)}{" "}
+                  {o.transfer_status && " · Provider " + o.transfer_status}
                 </span>
+                <details>
+                  <summary>Transaction timeline</summary>
+                  <ol>
+                    {[
+                      "Payment secured",
+                      "Awaiting transfer",
+                      "Provider verification",
+                      "Buyer confirmation",
+                      "Completed",
+                    ].map((step, i) => (
+                      <li key={step}>
+                        {step}{" "}
+                        {i === 0 ||
+                        i === 1 ||
+                        (i === 2 && o.transfer_status === "verified") ||
+                        (i > 2 && o.status === "completed")
+                          ? "✓"
+                          : ""}
+                      </li>
+                    ))}
+                  </ol>
+                  {o.status === "disputed" && (
+                    <p>Disputed · Awaiting administrator resolution</p>
+                  )}
+                  {o.status === "refunded" && <p>Refunded</p>}
+                </details>
                 {[
                   ["transfer", "Initiate transfer"],
                   ["confirm", "Confirm receipt"],
                   ["dispute", "Report problem"],
-                ].map(([action, label]) => (
-                  <button
-                    key={action}
-                    onClick={() =>
-                      act("/orders/" + o.id + "/action", { action })
-                    }
-                  >
-                    {label}
-                  </button>
-                ))}
+                ]
+                  .filter(([action]) =>
+                    action === "transfer"
+                      ? o.status === "awaiting_transfer" &&
+                        o.owner === data.userId
+                      : o.status === "awaiting_confirmation" &&
+                        o.buyer === data.userId &&
+                        (action !== "confirm" ||
+                          o.transfer_status === "verified"),
+                  )
+                  .map(([action, label]) => (
+                    <button
+                      key={action}
+                      onClick={() =>
+                        act("/orders/" + o.id + "/action", { action })
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
               </div>
             ))
           ) : (
             <p>No transactions yet.</p>
+          )}
+          <h2>Notifications</h2>
+          <label>
+            <input
+              type="checkbox"
+              checked={data.offerNotifications}
+              onChange={(e) =>
+                void act("/notifications/preferences", {
+                  offerNotifications: e.target.checked,
+                })
+              }
+            />{" "}
+            Receive offer notifications
+          </label>
+          {data.notifications.length ? (
+            data.notifications.map((n: Row) => (
+              <div className="line" key={n.id}>
+                {n.message}
+              </div>
+            ))
+          ) : (
+            <p>No notifications.</p>
           )}
           <h2>Waitlists & offers</h2>
           {data.queue.map((w: Row) => (
@@ -610,6 +801,16 @@ function Dashboard() {
           {data.listings.map((l: Row) => (
             <div className="line" key={l.id}>
               {l.title} · {money(l.price)} · {l.status}
+              {l.status === "available" && (
+                <button
+                  onClick={() => {
+                    if (window.confirm("Cancel this listing?"))
+                      void act("/listings/" + l.id + "/cancel", {});
+                  }}
+                >
+                  Cancel listing
+                </button>
+              )}
             </div>
           ))}
           <h2>Saved events</h2>
@@ -678,7 +879,7 @@ function ListingWizard({
     } else if (selected) {
       await publish({
         typeId: selected.type_id,
-        price: Math.round(Number(amount) * 100),
+        price: parsePence(amount),
         reference: selected.reference,
       });
       setStep(0);
@@ -761,8 +962,8 @@ function ListingWizard({
         <>
           <p>{selected?.title} · Verified sandbox ownership</p>
           <p>
-            Resale {money(Math.round(Number(amount) * 100))} · Platform fee
-            £0.00 · Seller proceeds {money(Math.round(Number(amount) * 100))}
+            Resale {money(parsePence(amount))} · Platform fee £0.00 · Seller
+            proceeds {money(parsePence(amount))}
           </p>
           <p>Policy uk-sandbox-v1</p>
         </>
@@ -779,23 +980,53 @@ function ListingWizard({
   );
 }
 function Transparency() {
-  const { data } = useQuery<Row>({
-    queryKey: ["transparency"],
-    queryFn: () => api("/transparency"),
+  const [from, setFrom] = useState(""),
+    [to, setTo] = useState("");
+  const { data, error } = useQuery<Row>({
+    queryKey: ["transparency", from, to],
+    queryFn: () =>
+      api(
+        "/transparency?" +
+          new URLSearchParams({
+            ...(from ? { from: String(Date.parse(from)) } : {}),
+            ...(to ? { to: String(Date.parse(to + "T23:59:59.999Z")) } : {}),
+          }),
+      ),
   });
   return (
     <main className="wrap inner">
       <div className="eyebrow">MARKETPLACE REPORT</div>
       <h1>Transparency</h1>
       <p>
-        All-time sandbox activity. Counts reflect persisted marketplace records.
+        Recorded sandbox activity. Dates use UTC and refer to the original order
+        or queue entry creation.
       </p>
+      <div className="filters">
+        <label>
+          From{" "}
+          <input
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label>
+          To{" "}
+          <input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </label>
+      </div>
+      {error && <p role="alert">Unable to load this date range.</p>}
       <div className="metrics">
         {[
           ["completed", "Completed transfers"],
           ["blocked", "Blocked price attempts"],
           ["waitlist", "Waitlist entries"],
           ["disputes", "Open disputes"],
+          ["refunds", "Refunded orders"],
         ].map(([key, label]) => (
           <div className="line" key={key}>
             <strong>{data?.[key] ?? "—"}</strong>
@@ -803,6 +1034,33 @@ function Transparency() {
           </div>
         ))}
       </div>
+      {data && (
+        <>
+          <h2>Price and transfer coverage</h2>
+          <p>
+            Completed resale total {money(data.resaleTotal)} · Original purchase
+            total {money(data.originalTotal)}
+          </p>
+          <p>
+            Platform fees {money(data.platformFees)} · Median time to provider
+            verification{" "}
+            {data.medianTransferMs === null
+              ? "Unavailable"
+              : Math.round(data.medianTransferMs / 60000) + " minutes"}
+          </p>
+          <p>
+            Waitlist fulfillment{" "}
+            {data.waitlist
+              ? Math.round((100 * data.fulfilled) / data.waitlist) + "%"
+              : "Unavailable"}{" "}
+            · {data.fulfilled} fulfilled entries
+          </p>
+          <p>
+            {data.coverage} Seeded historical transfers without verification
+            timestamps are excluded from the median.
+          </p>
+        </>
+      )}
     </main>
   );
 }
@@ -814,9 +1072,30 @@ function Admin() {
     });
   const [msg, setMsg] = useState("");
   async function resolve(id: string) {
+    if (!window.confirm("Refund this disputed sandbox order?")) return;
     try {
       await api("/orders/" + id + "/action", { action: "resolve" });
       setMsg("Dispute refunded in sandbox");
+      await qc.invalidateQueries();
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }
+  async function issue(typeId: string) {
+    try {
+      await api("/admin/issue-ticket", { typeId: Number(typeId) });
+      setMsg("Synthetic ticket issued to seller inventory");
+      await qc.invalidateQueries();
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }
+  async function verify(orderId: string) {
+    if (!window.confirm("Simulate provider verification for this transfer?"))
+      return;
+    try {
+      await api("/admin/verify-transfer", { orderId });
+      setMsg("Synthetic provider verified transfer");
       await qc.invalidateQueries();
     } catch (e) {
       setMsg(String(e));
@@ -839,6 +1118,7 @@ function Admin() {
       {msg && <p role="status">{msg}</p>}
       {data && (
         <>
+          <Operations />
           <h2>Transactions</h2>
           {data.orders.map((o: Row) => (
             <div className="line" key={o.id}>
@@ -851,6 +1131,34 @@ function Admin() {
             </div>
           ))}
           <h2>Sandbox controls</h2>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              void issue(String(form.get("typeId")));
+            }}
+          >
+            <label>
+              Ticket type ID{" "}
+              <input name="typeId" type="number" min="1" required />
+            </label>
+            <button className="primary">
+              Issue synthetic ticket to seller
+            </button>
+          </form>
+          <p>
+            Simulate authoritative provider verification for initiated
+            transfers.
+          </p>
+          {data.transfers?.map((t: Row) => (
+            <div className="line" key={t.id}>
+              {t.order_id}
+              <button onClick={() => void verify(t.order_id)}>
+                Verify transfer
+              </button>
+            </div>
+          ))}
           <p>Simulate the expiration of an active offer.</p>
           {data.offers.map((f: Row) => (
             <div className="line" key={f.id}>

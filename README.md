@@ -29,11 +29,11 @@ React / Vite → Hono Worker → D1
              private R2 binding
 ```
 
-The API is under `/api/v1`. The Worker validates session ownership and applies price limits using integer pence. D1 batches protect order creation and ledger updates. The unique order/listing relationship prevents duplicate purchases. Waitlist sequence numbers are monotonically increasing IDs. Offers expire after 15 minutes and are advanced on subsequent API requests. A declined offer is released to the next waiting entry.
+The API is under `/api/v1`. The Worker validates session ownership and applies price limits using integer pence. D1 batches protect order creation and ledger updates. The unique order/listing relationship prevents duplicate purchases. Waitlist sequence numbers are monotonically increasing IDs. Offers expire after 15 minutes and are advanced by the scheduled handler or subsequent API requests. A declined offer is released to the next waiting entry.
 
 ## Workflows
 
-Select an event to inspect original price and mandatory fees. Sign in as a buyer to purchase or join a sold-out waitlist. Sign in as the seller to publish a ticket from verified sandbox inventory and initiate transfers. Switch back to the buyer to confirm or dispute receipt. Admins can inspect the audit trail and resolve disputed transfers with a synthetic refund.
+Select an event to inspect original price and mandatory fees. Sign in as a buyer to purchase or join a sold-out waitlist. Sign in as the seller to publish a ticket from verified sandbox inventory and initiate transfers. An admin must simulate provider verification in the operations console before the buyer can confirm receipt. Buyers can dispute a transfer, and admins can resolve disputes with a synthetic refund.
 
 ## Payments and policy
 
@@ -45,7 +45,9 @@ The sandbox records synthetic payment, payout and refund entries in an append-on
 - `GET /api/v1/events/:id` returns event and available listings.
 - `POST /api/v1/auth/login` accepts an account name in sandbox mode.
 - `POST /api/v1/listings` accepts typeId, price in pence and verified reference.
-- `POST /api/v1/checkout` accepts listingId and a unique idempotency key.
+- `POST /api/v1/reservations` reserves a listing for five minutes.
+- `POST /api/v1/checkout` accepts listingId, a unique idempotency key and an optional reservationId.
+- `GET /api/v1/openapi.json` exposes the current schema-generated API description.
 - `POST /api/v1/waitlists` accepts typeId.
 - `POST /api/v1/orders/:id/action` accepts transfer, confirm, dispute or resolve.
 - `GET /api/v1/dashboard`, `/admin` and `/transparency` expose role-scoped views.
@@ -75,7 +77,7 @@ Event photography is sourced from Unsplash images. Events and venues are fiction
 
 ## Limitations
 
-This implementation is a synthetic local sandbox. Production authentication, verified provider transfers, payment-provider settlement, webhook verification, private evidence uploads, scheduled expiration, queue processing and complete operational management require further implementation and review. Sandbox confirmation is insufficient evidence for a real payout.
+This implementation is a synthetic local sandbox. Production account onboarding and identity verification, real ticket-provider integrations, payment-provider settlement and complete operational management remain incomplete. Synthetic webhook verification and private evidence uploads are available locally. Sandbox confirmation is insufficient evidence for a real payout. Full WCAG certification, provider reconciliation, production policy approval and load testing remain launch prerequisites.
 
 ## Stack and workspace
 
@@ -96,3 +98,5 @@ secret outside local development. Production authentication and payment
 flows remain launch prerequisites.
 
 Run `pnpm format` to format source files and `pnpm format:check` to check them.
+
+Technical notes are available in [ledger](docs/ledger.md), [concurrency](docs/concurrency.md), [policy versioning](docs/policy-versioning.md) and [reconciliation](docs/reconciliation.md).

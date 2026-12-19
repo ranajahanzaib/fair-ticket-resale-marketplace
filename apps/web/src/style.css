@@ -646,3 +646,33 @@ footer small {
 .fv-dialog [data-slot="dialog-description"] {
   color: #a1a79f;
 }
+.table-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  padding: 0.65rem;
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+th {
+  color: var(--muted);
+}
+.line select,
+.line input {
+  display: block;
+  background: #1b201a;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}

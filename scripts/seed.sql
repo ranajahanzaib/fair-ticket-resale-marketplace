@@ -758,3 +758,19 @@ INSERT OR IGNORE INTO waitlist(user_id,type_id,joined) VALUES('user1',7,18000000
 INSERT OR IGNORE INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('auth-buyer','buyer','credential','buyer','d527c0eea44d28d51a959e8f0e8274e4:79bf541fedd6b77945da169fb510a6bb44f9a28961d55adea9d2cb0f3770f0df0679db9e1114a7a6d2853a42fb08cfe53ba71e1d5f58d538d240b522d78cedf3',0,0);
 INSERT OR IGNORE INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('auth-seller','seller','credential','seller','d527c0eea44d28d51a959e8f0e8274e4:79bf541fedd6b77945da169fb510a6bb44f9a28961d55adea9d2cb0f3770f0df0679db9e1114a7a6d2853a42fb08cfe53ba71e1d5f58d538d240b522d78cedf3',0,0);
 INSERT OR IGNORE INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('auth-admin','admin','credential','admin','d527c0eea44d28d51a959e8f0e8274e4:79bf541fedd6b77945da169fb510a6bb44f9a28961d55adea9d2cb0f3770f0df0679db9e1114a7a6d2853a42fb08cfe53ba71e1d5f58d538d240b522d78cedf3',0,0);
+
+INSERT OR IGNORE INTO ticket_purchase_orders
+ SELECT 'po-'||id,owner,type_id,1,4 FROM tickets;
+INSERT OR IGNORE INTO ticket_order_links
+ SELECT id,'po-'||id FROM tickets;
+
+INSERT OR IGNORE INTO listings(id,ticket_id,price,status,policy)
+ SELECT 'seed-offer-listing',id,4620,'offered','uk-sandbox-v1' FROM tickets WHERE id='t7-1';
+INSERT OR IGNORE INTO offers(id,entry_id,listing_id,expires,status)
+ SELECT 'seed-offer',id,'seed-offer-listing',1800000900000,'active' FROM waitlist
+ WHERE user_id='user1' AND type_id=7 AND status='waiting'
+ AND EXISTS(SELECT 1 FROM listings WHERE id='seed-offer-listing' AND status='offered');
+UPDATE waitlist SET status='offered' WHERE user_id='user1' AND type_id=7 AND status='waiting'
+ AND EXISTS(SELECT 1 FROM offers WHERE id='seed-offer' AND status='active');
+INSERT OR IGNORE INTO reservations VALUES('seed-expired','l2-1','buyer','expired',1800000000000,'uk-sandbox-v1',1799999700000);
+INSERT OR IGNORE INTO audit(id,actor,action,detail,created) VALUES(900000,'seller','price_blocked','Synthetic above-cap attempt',1800000000000);

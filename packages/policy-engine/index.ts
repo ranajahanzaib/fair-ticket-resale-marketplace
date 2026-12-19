@@ -55,3 +55,52 @@ export function selectPolicy<T extends { effective: string }>(
       .sort((a, b) => b.effective.localeCompare(a.effective))[0] ?? null
   );
 }
+
+export type PolicyConfiguration = {
+  feePayer: "buyer" | "seller" | "none";
+  platformFeeLimit: number;
+  purchaseLimit: number;
+  eligibleFeeCategories: string[];
+  requireEvidence: boolean;
+  transferMethod: string;
+  refundRequiredOnFailure: boolean;
+  sourceReferences: string[];
+  assumptions: string;
+};
+export type PolicyVersion = {
+  id: string;
+  effective: string;
+  status: "sandbox" | "proposed" | "enacted";
+  config: PolicyConfiguration;
+};
+export function evaluateCompliance(input: {
+  price: number;
+  original: number;
+  fees: number;
+  remaining: number;
+  version: PolicyVersion;
+  timestamp: number;
+}) {
+  const base = evaluate(input.price, input.original, input.fees);
+  const violations: string[] = [];
+  if (!base.allowed)
+    violations.push("Price exceeds the permitted ceiling or is invalid");
+  if (!Number.isSafeInteger(input.remaining) || input.remaining < 1)
+    violations.push("Verified purchase limit exhausted");
+  if (input.version.status === "proposed")
+    violations.push("Policy is not effective");
+  return {
+    allowed: violations.length === 0,
+    ceiling: base.ceiling,
+    requested: input.price,
+    permittedFee: input.version.config.platformFeeLimit,
+    quantityRemaining: Math.max(0, input.remaining),
+    violations,
+    version: input.version.id,
+    explanation: violations.length
+      ? violations.join("; ")
+      : "Listing meets the active sandbox policy",
+    sourceReferences: input.version.config.sourceReferences,
+    timestamp: input.timestamp,
+  };
+}

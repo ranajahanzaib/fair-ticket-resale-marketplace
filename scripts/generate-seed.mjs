@@ -136,3 +136,23 @@ writeFileSync("scripts/seed.sql", sql);
 import { readFileSync } from "node:fs";
 sql += readFileSync("scripts/auth-seed.sql", "utf8");
 writeFileSync("scripts/seed.sql", sql);
+sql += `
+INSERT OR IGNORE INTO ticket_purchase_orders
+ SELECT 'po-'||id,owner,type_id,1,4 FROM tickets;
+INSERT OR IGNORE INTO ticket_order_links
+ SELECT id,'po-'||id FROM tickets;
+`;
+writeFileSync("scripts/seed.sql", sql);
+sql += `
+INSERT OR IGNORE INTO listings(id,ticket_id,price,status,policy)
+ SELECT 'seed-offer-listing',id,4620,'offered','uk-sandbox-v1' FROM tickets WHERE id='t7-1';
+INSERT OR IGNORE INTO offers(id,entry_id,listing_id,expires,status)
+ SELECT 'seed-offer',id,'seed-offer-listing',1800000900000,'active' FROM waitlist
+ WHERE user_id='user1' AND type_id=7 AND status='waiting'
+ AND EXISTS(SELECT 1 FROM listings WHERE id='seed-offer-listing' AND status='offered');
+UPDATE waitlist SET status='offered' WHERE user_id='user1' AND type_id=7 AND status='waiting'
+ AND EXISTS(SELECT 1 FROM offers WHERE id='seed-offer' AND status='active');
+INSERT OR IGNORE INTO reservations VALUES('seed-expired','l2-1','buyer','expired',1800000000000,'uk-sandbox-v1',1799999700000);
+INSERT OR IGNORE INTO audit(id,actor,action,detail,created) VALUES(900000,'seller','price_blocked','Synthetic above-cap attempt',1800000000000);
+`;
+writeFileSync("scripts/seed.sql", sql);

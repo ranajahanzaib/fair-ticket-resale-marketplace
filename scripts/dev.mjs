@@ -18,22 +18,38 @@ for (const args of [["db:migrate"], ["db:seed"]]) {
   }
 }
 const children = [
-  spawn("pnpm", ["exec", "wrangler", "dev", "--port", "8787"], {
-    env,
-    stdio: "inherit",
-  }),
-  spawn("pnpm", ["exec", "vite", "--host", "0.0.0.0", "--port", "3000"], {
-    env: process.env,
-    stdio: "inherit",
-  }),
+  spawn(
+    process.execPath,
+    ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", "8787"],
+    { env, stdio: "inherit" },
+  ),
+  spawn(
+    process.execPath,
+    [
+      "node_modules/vite/bin/vite.js",
+      "--host",
+      "::",
+      "--port",
+      "3000",
+      "--strictPort",
+    ],
+    { env: process.env, stdio: "inherit" },
+  ),
 ];
-function stop() {
-  for (const child of children) child.kill();
+let stopping = false,
+  exitCode = 0;
+function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  exitCode = code;
+  for (const child of children)
+    if (child.exitCode === null) child.kill("SIGTERM");
 }
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+process.on("SIGINT", () => stop());
+process.on("SIGTERM", () => stop());
 for (const child of children)
   child.on("exit", (code) => {
-    stop();
-    process.exit(code ?? 0);
+    if (!stopping) stop(code ?? 1);
+    if (children.every((c) => c.exitCode !== null || c.signalCode !== null))
+      process.exit(exitCode);
   });
