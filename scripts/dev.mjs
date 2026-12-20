@@ -1,8 +1,9 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, existsSync, copyFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { ensureLocalEnvironment } from "./local-env.mjs";
 const root = process.cwd();
 mkdirSync(".local/home", { recursive: true });
-if (!existsSync(".dev.vars")) copyFileSync(".dev.vars.example", ".dev.vars");
+ensureLocalEnvironment();
 const env = {
   ...process.env,
   HOME: root + "/.local/home",
@@ -28,7 +29,7 @@ const children = [
     [
       "node_modules/vite/bin/vite.js",
       "--host",
-      "::",
+      "localhost",
       "--port",
       "3000",
       "--strictPort",

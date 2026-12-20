@@ -755,9 +755,6 @@ INSERT OR IGNORE INTO ledger VALUES('seed-ledger-3','demo-dispute','payment_secu
 INSERT OR IGNORE INTO ledger VALUES('seed-ledger-4','demo-transfer','payment_secured',3960);
 INSERT OR IGNORE INTO disputes VALUES('seed-dispute-record','demo-dispute','Synthetic transfer issue','open');
 INSERT OR IGNORE INTO waitlist(user_id,type_id,joined) VALUES('user1',7,1800000000000),('user2',7,1800000000001);
-INSERT OR IGNORE INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('auth-buyer','buyer','credential','buyer','d527c0eea44d28d51a959e8f0e8274e4:79bf541fedd6b77945da169fb510a6bb44f9a28961d55adea9d2cb0f3770f0df0679db9e1114a7a6d2853a42fb08cfe53ba71e1d5f58d538d240b522d78cedf3',0,0);
-INSERT OR IGNORE INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('auth-seller','seller','credential','seller','d527c0eea44d28d51a959e8f0e8274e4:79bf541fedd6b77945da169fb510a6bb44f9a28961d55adea9d2cb0f3770f0df0679db9e1114a7a6d2853a42fb08cfe53ba71e1d5f58d538d240b522d78cedf3',0,0);
-INSERT OR IGNORE INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('auth-admin','admin','credential','admin','d527c0eea44d28d51a959e8f0e8274e4:79bf541fedd6b77945da169fb510a6bb44f9a28961d55adea9d2cb0f3770f0df0679db9e1114a7a6d2853a42fb08cfe53ba71e1d5f58d538d240b522d78cedf3',0,0);
 
 INSERT OR IGNORE INTO ticket_purchase_orders
  SELECT 'po-'||id,owner,type_id,1,4 FROM tickets;

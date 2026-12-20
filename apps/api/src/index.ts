@@ -1,20 +1,26 @@
-import { processTransferWebhook } from "./webhooks";
-import { signWebhook } from "@facevalue/payments";
-import { openapi } from "./openapi";
-import { venueInput, eventInput, policyInput } from "@facevalue/contracts";
-import { assessTicket, recordEvaluation } from "./compliance";
-import { OFFER_DURATION_MS } from "@facevalue/waitlist";
+import {
+  checkoutInput,
+  eventInput,
+  listingInput,
+  policyInput,
+  venueInput,
+} from "@facevalue/contracts";
+import { canTransition } from "@facevalue/domain";
+import { signWebhook, syntheticPayments } from "@facevalue/payments";
+import { evaluateCompliance } from "@facevalue/policy-engine";
 import { syntheticTickets } from "@facevalue/ticket-providers";
-import { listingInput, checkoutInput } from "@facevalue/contracts";
-import { createAuth } from "./auth";
+import { OFFER_DURATION_MS } from "@facevalue/waitlist";
 import { Hono } from "hono";
 import { z } from "zod";
-import { canTransition } from "@facevalue/domain";
-import { syntheticPayments } from "@facevalue/payments";
-import { evaluateCompliance } from "@facevalue/policy-engine";
+import { createAuth } from "./auth";
+import { assessTicket, recordEvaluation } from "./compliance";
+import { openapi } from "./openapi";
+import { processTransferWebhook } from "./webhooks";
 type Env = {
   SANDBOX?: string;
   AUTH_SECRET?: string;
+  SANDBOX_PASSWORD?: string;
+  SYNTHETIC_WEBHOOK_SECRET?: string;
   APP_ORIGIN?: string;
   MARKET_JOBS: Queue<{ id: string }>;
   DB: D1Database;
@@ -41,9 +47,7 @@ app.use("/api/*", async (c, next) => {
     return c.json({ error: "Invalid origin" }, 403);
   if (c.req.method === "POST") {
     const ip = c.req.header("CF-Connecting-IP") || "local";
-    const salt =
-      c.env.AUTH_SECRET ||
-      (c.env.SANDBOX === "true" ? "local-rate-limit-sandbox" : "");
+    const salt = c.env.AUTH_SECRET || "";
     if (!salt)
       return c.json({ error: "Authentication configuration required" }, 503);
     const digest = await crypto.subtle.digest(
@@ -64,11 +68,7 @@ app.use("/api/*", async (c, next) => {
     if ((limit?.count ?? 0) > 120)
       return c.json({ error: "Request limit exceeded" }, 429);
   }
-  const secret =
-    c.env.AUTH_SECRET ||
-    (c.env.SANDBOX === "true"
-      ? "local-sandbox-only-facevalue-secret-32-characters"
-      : null);
+  const secret = c.env.AUTH_SECRET;
   const session = secret
     ? await createAuth(
         c.env.DB,
@@ -103,8 +103,9 @@ app.post("/api/v1/auth/login", async (c) => {
   const { account } = z
     .object({ account: z.enum(["buyer", "seller", "admin"]) })
     .parse(await c.req.json());
-  const secret =
-    c.env.AUTH_SECRET || "local-sandbox-only-facevalue-secret-32-characters";
+  const secret = c.env.AUTH_SECRET;
+  if (!secret || !c.env.SANDBOX_PASSWORD)
+    return c.json({ error: "Sandbox credentials are not configured" }, 503);
   const response = await createAuth(
     c.env.DB,
     c.env.APP_ORIGIN || new URL(c.req.url).origin,
@@ -112,7 +113,7 @@ app.post("/api/v1/auth/login", async (c) => {
   ).api.signInEmail({
     body: {
       email: account + "@facevalue.test",
-      password: "sandbox-only-facevalue",
+      password: c.env.SANDBOX_PASSWORD,
     },
     asResponse: true,
   });
@@ -122,11 +123,7 @@ app.post("/api/v1/auth/login", async (c) => {
   return c.json({ account });
 });
 app.post("/api/v1/auth/logout", async (c) => {
-  const secret =
-    c.env.AUTH_SECRET ||
-    (c.env.SANDBOX === "true"
-      ? "local-sandbox-only-facevalue-secret-32-characters"
-      : null);
+  const secret = c.env.AUTH_SECRET;
   if (secret) {
     const response = await createAuth(
       c.env.DB,
@@ -1016,11 +1013,13 @@ app.post("/api/v1/webhooks/synthetic", async (c) => {
   if (c.env.SANDBOX !== "true") return c.json({ error: "Forbidden" }, 403);
   const payload = await c.req.text();
   if (payload.length > 4096) return c.json({ error: "Payload too large" }, 413);
+  if (!c.env.SYNTHETIC_WEBHOOK_SECRET)
+    return c.json({ error: "Webhook configuration required" }, 503);
   const result = await processTransferWebhook(
     c.env.DB,
     payload,
     c.req.header("X-Signature") || "",
-    "facevalue-local-synthetic-webhook",
+    c.env.SYNTHETIC_WEBHOOK_SECRET,
   );
   return c.json(
     result,
@@ -1045,7 +1044,8 @@ app.post("/api/v1/admin/verify-transfer", async (c) => {
     kind: "transfer.verified",
     timestamp: now(),
   });
-  const secret = "facevalue-local-synthetic-webhook";
+  const secret = c.env.SYNTHETIC_WEBHOOK_SECRET;
+  if (!secret) return c.json({ error: "Webhook configuration required" }, 503);
   const result = await processTransferWebhook(
     c.env.DB,
     payload,

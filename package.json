@@ -10,7 +10,7 @@
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "db:migrate": "wrangler d1 migrations apply facevalue --local",
-    "db:seed": "wrangler d1 execute facevalue --local --file scripts/seed.sql",
+    "db:seed": "node scripts/seed.mjs",
     "deploy": "pnpm build && wrangler deploy",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,tsx}\" \"scripts/*.mjs\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,tsx}\" \"scripts/*.mjs\""

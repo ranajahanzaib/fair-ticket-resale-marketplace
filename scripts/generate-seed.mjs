@@ -133,9 +133,6 @@ INSERT OR IGNORE INTO waitlist(user_id,type_id,joined) VALUES('user1',7,18000000
 `;
 writeFileSync("scripts/seed.sql", sql);
 
-import { readFileSync } from "node:fs";
-sql += readFileSync("scripts/auth-seed.sql", "utf8");
-writeFileSync("scripts/seed.sql", sql);
 sql += `
 INSERT OR IGNORE INTO ticket_purchase_orders
  SELECT 'po-'||id,owner,type_id,1,4 FROM tickets;
