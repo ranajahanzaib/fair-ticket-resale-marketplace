@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { expect, it } from "vitest";
 import { signWebhook, verifyWebhook } from "./index";
 it("authenticates exact payloads and rejects altered signatures", async () => {
   const signature = await signWebhook('{"event":"test"}', "secret");

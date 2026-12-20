@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 test("sandbox listing, reservation, verification and transfer", async ({
   playwright,
 }) => {

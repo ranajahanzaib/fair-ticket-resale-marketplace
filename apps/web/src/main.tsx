@@ -1,13 +1,10 @@
-import { Operations } from "./operations";
+import { Button } from "@facevalue/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogTitle,
   DialogDescription,
+  DialogTitle,
 } from "@facevalue/ui/dialog";
-import { Button } from "@facevalue/ui/button";
-import React, { useState } from "react";
-import { createRoot } from "react-dom/client";
 import {
   QueryClient,
   QueryClientProvider,
@@ -15,36 +12,39 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
-  createRouter,
   createRootRoute,
   createRoute,
-  RouterProvider,
+  createRouter,
   Outlet,
+  RouterProvider,
   useNavigate,
 } from "@tanstack/react-router";
 import {
-  ArrowUpRight,
   ArrowRight,
-  Search,
-  MapPin,
-  CalendarDays,
+  ArrowUpRight,
   Bookmark,
+  CalendarDays,
+  ChevronDown,
+  Drama,
+  Globe,
+  MapPin,
+  Menu,
+  Mic2,
+  Music,
   Music2,
-  Ticket,
+  Palette,
+  PartyPopper,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
-  Menu,
-  ChevronDown,
-  Mic2,
-  Drama,
-  PartyPopper,
-  Palette,
-  Music,
-  Globe,
+  Ticket,
   UserRound,
 } from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
 import { useForm } from "react-hook-form";
+import { Operations } from "./operations";
 import "./style.css";
 type Row = Record<string, any>;
 async function api(path: string, body?: unknown) {

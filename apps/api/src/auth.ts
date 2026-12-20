@@ -1,7 +1,7 @@
-import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@facevalue/database";
+import { betterAuth } from "better-auth/minimal";
+import { drizzle } from "drizzle-orm/d1";
 export function createAuth(db: D1Database, origin: string, secret: string) {
   return betterAuth({
     baseURL: origin,

@@ -1,6 +1,6 @@
-import { it, expect } from "vitest";
-import { canTransition } from "./index";
+import { expect, it } from "vitest";
 import { syntheticPayments } from "../payments";
+import { canTransition } from "./index";
 it("prevents disputed payouts and illegal transitions", () => {
   expect(canTransition("disputed", "completed")).toBe(false);
   expect(canTransition("awaiting_confirmation", "completed")).toBe(true);

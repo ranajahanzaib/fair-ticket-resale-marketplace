@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { evaluate, calculateFees, selectPolicy } from "./index";
+import { describe, expect, it } from "vitest";
+import { calculateFees, evaluate, selectPolicy } from "./index";
 describe("face value policy", () => {
   it("includes mandatory original fees and rejects excess", () => {
     expect(evaluate(4950, 4500, 450).allowed).toBe(true);
