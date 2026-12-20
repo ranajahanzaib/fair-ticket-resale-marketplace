@@ -5,39 +5,37 @@
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "facevalue",
       "database_id": "00000000-0000-0000-0000-000000000001",
-      "migrations_dir": "packages/database/migrations"
-    }
+      "migrations_dir": "packages/database/migrations",
+    },
   ],
   "r2_buckets": [
     {
       "binding": "EVIDENCE",
-      "bucket_name": "facevalue-evidence"
-    }
+      "bucket_name": "facevalue-evidence",
+    },
   ],
   "queues": {
     "producers": [
       {
         "binding": "MARKET_JOBS",
-        "queue": "facevalue-jobs"
-      }
+        "queue": "facevalue-jobs",
+      },
     ],
     "consumers": [
       {
         "queue": "facevalue-jobs",
-        "max_batch_size": 10
-      }
-    ]
+        "max_batch_size": 10,
+      },
+    ],
   },
   "triggers": {
-    "crons": [
-      "* * * * *"
-    ]
-  }
+    "crons": ["* * * * *"],
+  },
 }
