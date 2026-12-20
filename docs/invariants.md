@@ -1,11 +1,10 @@
-# Financial and concurrency invariants
+# Marketplace invariants
 
-Amounts are integer pence. A listing cannot exceed its verified ticket price plus mandatory fees. The sandbox charges no platform fee. Ledger rows cannot be updated or deleted. Each order has a unique listing and idempotency key. D1 batch execution groups order creation, status changes and ledger entries.
+- Listing prices cannot exceed the verified original amount and eligible fees.
+- Each ticket has at most one listing and each listing at most one order.
+- A disputed transfer cannot trigger a seller payout.
+- Active offers and reservations are unique per listing.
+- Compliance decisions retain their policy version and evaluation result.
 
-# Policy versioning
-
-The sandbox uses uk-sandbox-v1. Orders retain the version at checkout. Production versions need effective dates, source references, transition rules and review before activation.
-
-# Reconciliation
-
-Compare secured payment entries to payout or refund entries by order. Disputed orders remain ineligible for automatic payout. Real provider reconciliation and webhook processing are required before production use.
+See [ledger](ledger.md), [concurrency](concurrency.md), [policy versioning](policy-versioning.md)
+and [reconciliation](reconciliation.md) for the corresponding workflows.

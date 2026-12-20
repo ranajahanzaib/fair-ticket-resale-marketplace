@@ -1,60 +1,76 @@
 # FaceValue
 
-Tickets belong to fans. FaceValue is a Cloudflare-compatible ticket exchange sandbox with a London catalogue, face-value pricing, synthetic checkout, transfer workflows and FIFO offers.
+FaceValue is a fan-to-fan ticket exchange sandbox. It demonstrates fair-price
+listings, transparent checkout, FIFO offers and verified transfer workflows
+using synthetic inventory and payments.
 
-## Local setup
+## Preview
 
-Install Node.js 22 and pnpm. Run:
+![FaceValue marketplace overview](docs/screenshots/overview.png)
+
+[Event details](docs/screenshots/event-details.png) · [Desktop preview](docs/screenshots/desktop.png)
+
+[Tablet preview](docs/screenshots/tablet.png) · [Mobile preview](docs/screenshots/mobile.png)
+
+## Local development
+
+Use Node.js 22 and pnpm 10.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:3000. The development launcher applies local D1 migrations, seeds synthetic data and starts the Worker on port 8787. Sign in using the buyer, seller or admin sandbox account. The seller dashboard includes verified synthetic inventory. No real money moves.
+Open http://localhost:3000. The launcher generates local signing credentials,
+applies D1 migrations, seeds the sandbox and starts the Worker on port 8787.
+Credentials are stored in the ignored `.dev.vars` file. The sign-in dialog
+provides buyer, seller and administrator sandbox accounts.
 
-## Preview
+## Marketplace workflows
 
-![Desktop marketplace](docs/screenshots/desktop.png)
+- Browse events and inspect original prices and fees.
+- Sign in as a seller to publish verified sandbox inventory.
+- Sign in as a buyer to reserve a listing, review the total and complete a synthetic purchase.
+- The seller initiates the transfer. An administrator simulates provider
+  verification before the buyer confirms receipt.
+- Buyers can join waitlists or report transfer problems. Administrators can
+  resolve disputes with a synthetic refund.
 
-[Tablet](docs/screenshots/tablet.png) · [Mobile](docs/screenshots/mobile.png)
+No cards are collected and no real funds move. Sandbox accounts and controls
+are intended for local use only.
 
 ## Architecture
 
 ```text
 React / Vite → Hono Worker → D1
-                   │
-              policy engine
-                   │
-             private R2 binding
+                   ├── policy engine
+                   ├── private R2 evidence
+                   └── Queues → offer notifications
 ```
 
-The API is under `/api/v1`. The Worker validates session ownership and applies price limits using integer pence. D1 batches protect order creation and ledger updates. The unique order/listing relationship prevents duplicate purchases. Waitlist sequence numbers are monotonically increasing IDs. Offers expire after 15 minutes and are advanced by the scheduled handler or subsequent API requests. A declined offer is released to the next waiting entry.
-
-## Workflows
-
-Select an event to inspect original price and mandatory fees. Sign in as a buyer to purchase or join a sold-out waitlist. Sign in as the seller to publish a ticket from verified sandbox inventory and initiate transfers. An admin must simulate provider verification in the operations console before the buyer can confirm receipt. Buyers can dispute a transfer, and admins can resolve disputes with a synthetic refund.
-
-## Payments and policy
-
-The sandbox records synthetic payment, payout and refund entries in an append-only ledger. It does not process cards or hold funds. The active UK-style sandbox policy caps resale at original price plus mandatory fees and charges no platform fee. This is a demonstration policy, with no claim of legislative status. Production policy approval requires legal review against authoritative sources and effective dates.
+The pnpm workspace contains the web app, Worker and shared packages for UI,
+contracts, domain logic, policy, payments, ticket providers, waitlists,
+configuration and database access. The interface uses Tailwind and
+shadcn/ui components. Better Auth uses the Drizzle D1 adapter for sessions.
 
 ## API
 
-- `GET /api/v1/events` supports q, category, venue, from, to, min, max, available and page.
-- `GET /api/v1/events/:id` returns event and available listings.
-- `POST /api/v1/auth/login` accepts an account name in sandbox mode.
-- `POST /api/v1/listings` accepts typeId, price in pence and verified reference.
-- `POST /api/v1/reservations` reserves a listing for five minutes.
-- `POST /api/v1/checkout` accepts listingId, a unique idempotency key and an optional reservationId.
-- `GET /api/v1/openapi.json` exposes the current schema-generated API description.
-- `POST /api/v1/waitlists` accepts typeId.
-- `POST /api/v1/orders/:id/action` accepts transfer, confirm, dispute or resolve.
-- `GET /api/v1/dashboard`, `/admin` and `/transparency` expose role-scoped views.
+The API is served under `/api/v1`. The Worker exposes a schema-generated
+description of the documented routes at `/api/v1/openapi.json`.
 
-## Checks
+- `GET /events` supports search, category, venue, dates, price and pagination.
+- `GET /events/:id` returns event details and available listings.
+- `POST /listings` publishes an owned, verified sandbox ticket.
+- `POST /reservations` reserves a listing for five minutes.
+- `POST /checkout` accepts a listing ID, idempotency key and optional reservation ID.
+- `POST /waitlists` joins a ticket category queue.
+- `POST /orders/:id/action` handles transfer, confirmation, dispute or resolution.
+- `GET /dashboard`, `/admin` and `/transparency` provide marketplace views.
+
+## Verification
 
 ```sh
+pnpm format:check
 pnpm typecheck
 pnpm lint
 pnpm test
@@ -63,40 +79,41 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-## Deployment
+## Cloudflare deployment
 
-Create a D1 database and private R2 bucket, replace the placeholder database ID in wrangler.jsonc, apply remote migrations and build before deploying with Wrangler. Keep SANDBOX disabled in production. Configure actual authentication and payment integrations before accepting real traffic. Do not seed real customer environments with demo accounts.
+The Worker configuration includes D1, R2, Queues and a scheduled handler.
+Provision the corresponding resources and set their identifiers in a local
+Wrangler configuration. Apply migrations to the intended D1 database and
+build the web assets before deployment.
 
-## Security and operations
+Set `APP_ORIGIN` to the application's public origin and store `AUTH_SECRET`
+as a Worker secret. Keep `SANDBOX` disabled for public deployments. Never
+upload local credentials or seed demo accounts into a customer database.
 
-Sessions use random tokens in HttpOnly, SameSite cookies. Sandbox login is gated by an environment variable. Keep evidence private and restrict access to authorized parties. Back up D1 before migrations and test recovery in a separate database. Monitor Worker errors and audit activity. Retention and deletion policies must be defined before processing personal information.
+This repository provides a synthetic sandbox. Public transaction processing
+requires production account onboarding, identity verification, approved
+jurisdiction policies, authorized ticket-provider integrations and a licensed
+payment provider with verified settlement and reconciliation. Complete
+security, privacy and accessibility reviews before launch.
 
-## Artwork
+## Technical references
 
-Event photography is sourced from Unsplash images. Events and venues are fictional and photographs do not depict advertised performances.
+[Ledger](docs/ledger.md) · [Concurrency](docs/concurrency.md) ·
+[Policy versioning](docs/policy-versioning.md) · [Reconciliation](docs/reconciliation.md)
 
-## Limitations
+## Attribution
 
-This implementation is a synthetic local sandbox. Production account onboarding and identity verification, real ticket-provider integrations, payment-provider settlement and complete operational management remain incomplete. Synthetic webhook verification and private evidence uploads are available locally. Sandbox confirmation is insufficient evidence for a real payout. Full WCAG certification, provider reconciliation, production policy approval and load testing remain launch prerequisites.
+[Artwork credits](docs/artwork.md) describe the Unsplash images.
+The [shadcn/ui license](licenses/shadcn-ui.txt) covers the included UI components.
 
-## Stack and workspace
+## License & Custom Work
 
-The pnpm workspace contains the React/Vite web app and Hono Worker, with shared
-UI, domain, contracts, policy, payment, ticket-provider, waitlist, configuration
-and database packages. Tailwind powers the interface, with shadcn/ui
-components, TanStack Router and Query, React Hook Form, Zod, Lucide and Motion.
+[![Hire me](https://img.shields.io/badge/Open%20to%20work-work%40withrana.com-brightgreen)](mailto:work@withrana.com) [![LinkedIn](https://img.shields.io/badge/LinkedIn-workwithrana-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/workwithrana)
+[![Upwork](https://img.shields.io/badge/Upwork-Hire%20Me-14A800?style=flat&logo=upwork&logoColor=white)](https://www.upwork.com/freelancers/~01bbcf6edb91a8df5f)
+[![Contra](https://img.shields.io/badge/Contra-Hire%20Me-000000?style=flat)](https://contra.com/ranajahanzaib/)
 
-Better Auth uses the Drizzle D1 adapter for sessions. R2 stores private
-evidence. Cloudflare Queues delivers offer notifications from a durable D1
-outbox, with a scheduled retry and expiration handler. FIFO allocation uses
-D1 atomic batches and unique indexes. A Durable Object is unnecessary for
-this single-database allocation path.
+**License:** MIT, see [LICENSE](LICENSE). Free for personal, academic, and commercial use.
 
-Set `APP_ORIGIN` to the public application origin when deploying behind a
-proxy. Keep `SANDBOX` disabled and configure `AUTH_SECRET` as a Worker
-secret outside local development. Production authentication and payment
-flows remain launch prerequisites.
+**Author:** Rana Jahanzaib
 
-Run `pnpm format` to format source files and `pnpm format:check` to check them.
-
-Technical notes are available in [ledger](docs/ledger.md), [concurrency](docs/concurrency.md), [policy versioning](docs/policy-versioning.md) and [reconciliation](docs/reconciliation.md).
+**Need this built for your stack?** Email me what you’re working on: work@withrana.com
