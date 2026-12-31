@@ -23,7 +23,7 @@ export default defineConfig({
     ? undefined
     : {
         command: "pnpm dev",
-        url: ["http://localhost:3000", "http://localhost:8787/api/v1/openapi.json"],
+        url: "http://localhost:3000",
         reuseExistingServer: !process.env.CI,
         timeout: 120000,
       },
